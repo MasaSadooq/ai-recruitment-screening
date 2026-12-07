@@ -32,6 +32,10 @@ Run the application:
 
     python app.py
 
+## Application Demonstration
+
+Explore the application interface, analytical results, and AI-powered recruitment features in the [Project Screenshots](./DataMiningFinalScreenshots) folder.
+
 The chatbot requires a separately configured Gemini API key.
 
 ## Responsible AI
