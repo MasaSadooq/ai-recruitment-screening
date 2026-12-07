@@ -1,0 +1,316 @@
+<!-- templates/home.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TechHire Solutions - Recruitment Portal</title>
+
+  <style>
+    body{
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 24px;
+      line-height: 1.45;
+    }
+    .card{ border:1px solid #ddd; border-radius:12px; padding:16px; margin-top:14px; }
+    .tag{ display:inline-block; padding:4px 10px; border-radius:999px; margin:4px 6px 0 0; border:1px solid #cfe; background:#f2fff2; font-size:12px; }
+    .miss{ border-color:#ffd9a8; background:#fff5e8; }
+    .bad{ color:#b00020; font-weight:700; }
+    .good{ color:#0a7a2f; font-weight:700; }
+    table{ width:100%; border-collapse:collapse; margin-top:10px; }
+    th,td{ border:1px solid #ddd; padding:8px; vertical-align:top; font-size:13px; }
+    th{ background:#f4f6ff; }
+    pre{ white-space: pre-wrap; }
+    input[type="text"], textarea { box-sizing: border-box; }
+    .smallnote{ color:#555; font-size:13px; }
+    details summary{ cursor:pointer; font-weight:700; }
+  </style>
+</head>
+
+<body>
+  <h1>TechHire Solutions - Recruitment Screening Portal</h1>
+  <p class="smallnote">Task 3: Text Mining + Data Mining + Graph Mining + Evidence-based RAG chat + Interview Questions</p>
+
+  {% if chat_error %}
+    <div class="card">
+      <span class="bad">{{ chat_error }}</span>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Vacancy Input + CV Upload</h2>
+
+    <form method="post" action="/" enctype="multipart/form-data">
+      <label>Vacancy Title</label><br>
+      <input type="text" name="vacancy_title" style="width:100%; padding:10px;"
+             value="{{ result.vacancy_title if result else '' }}"><br><br>
+
+      <label>Vacancy Description</label><br>
+      <textarea name="vacancy_description" style="width:100%; min-height:120px; padding:10px;">{{ result.vacancy_description if result else '' }}</textarea><br><br>
+
+      <label>Upload CV PDFs (max 10)</label><br>
+      <input type="file" name="cv_files" multiple accept=".pdf"><br><br>
+
+      <button type="submit" style="padding:10px 14px; border-radius:10px;">Analyze Vacancy + CVs</button>
+    </form>
+  </div>
+
+  {% if result and result.run_id %}
+    <div class="card">
+      <b>Run ID:</b> {{ result.run_id }}<br>
+      <span class="smallnote">Shortlisting + graph + chat are tied to this run.</span>
+    </div>
+  {% endif %}
+
+  {% if result and result.vacancy_title %}
+    <div class="card">
+      <h2>Vacancy Summary</h2>
+      <div><b>Title:</b> {{ result.vacancy_title }}</div>
+      <div><b>Description:</b> {{ result.vacancy_description }}</div>
+
+      <h3>Vacancy Skills (Vocabulary-based)</h3>
+      {% if result.vacancy_skills and result.vacancy_skills|length > 0 %}
+        {% for s in result.vacancy_skills %}
+          <span class="tag">{{ s }}</span>
+        {% endfor %}
+      {% else %}
+        <div>No skills detected.</div>
+      {% endif %}
+
+      <h3>Top TF-IDF Keywords (filtered)</h3>
+      {% if result.vacancy_keywords and result.vacancy_keywords|length > 0 %}
+        {% for w in result.vacancy_keywords %}
+          <span class="tag">{{ w }}</span>
+        {% endfor %}
+      {% else %}
+        <div>No keywords extracted.</div>
+      {% endif %}
+
+      <h3>Vacancy Job Cluster</h3>
+      <div><b>Cluster ID:</b> {{ result.cluster_id }}</div>
+      <div><b>Cluster Label:</b> <span class="good">{{ result.cluster_label }}</span></div>
+      <div><b>Keyword overlap score:</b> {{ result.cluster_overlap }}</div>
+
+      {% if result.cluster_top_keywords and result.cluster_top_keywords|length > 0 %}
+        <div style="margin-top:10px;">
+          <b>Top Cluster Keywords:</b><br>
+          {% for kw in result.cluster_top_keywords %}
+            <span class="tag">{{ kw }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if result and result.candidates and result.candidates|length > 0 %}
+    <div class="card">
+      <h2>All Candidates (sorted by final score)</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th>Scores</th>
+            <th>Matched Skills</th>
+            <th>Missing Skills</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in result.candidates %}
+            <tr>
+              <td>
+                <b>{{ c.candidate_id }}</b><br>
+                <span class="smallnote">{{ c.filename }}</span>
+              </td>
+              <td>
+                <!-- App.py always returns floats, but safe formatting anyway -->
+                <div><b>Final:</b> {{ '%.4f'|format(c.final_score|default(0)) }}</div>
+                <div>Similarity: {{ '%.4f'|format(c.similarity|default(0)) }}</div>
+                <div>Skill score: {{ '%.4f'|format(c.skill_score|default(0)) }}</div>
+              </td>
+              <td>
+                {% if c.matched_skills and c.matched_skills|length > 0 %}
+                  {% for s in c.matched_skills %}
+                    <span class="tag">{{ s }}</span>
+                  {% endfor %}
+                {% else %}
+                  <span class="bad">No matches</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if c.missing_skills and c.missing_skills|length > 0 %}
+                  {% for s in c.missing_skills[:10] %}
+                    <span class="tag miss">{{ s }}</span>
+                  {% endfor %}
+                {% else %}
+                  <span class="good">None</span>
+                {% endif %}
+              </td>
+            </tr>
+
+            <tr>
+              <td colspan="4">
+                <details>
+                  <summary>Candidate Skills + Evidence Snippets (Task 3-A)</summary>
+
+                  <div style="margin-top:10px;">
+                    <b>Candidate Skills (Vocabulary-based):</b><br>
+                    {% if c.skills and c.skills|length > 0 %}
+                      {% for k in c.skills %}
+                        <span class="tag">{{ k }}</span>
+                      {% endfor %}
+                    {% else %}
+                      <span class="bad">No skills detected.</span>
+                    {% endif %}
+                  </div>
+
+                  <div style="margin-top:10px;">
+                    <b>Evidence snippets (keyword, page, quote):</b>
+                    {% if c.evidence and c.evidence|length > 0 %}
+                      {% for ev in c.evidence %}
+                        <div style="margin-top:6px;">
+                          <b>{{ ev.keyword }}</b> (Page {{ ev.page }}): “{{ ev.quote }}”
+                        </div>
+                      {% endfor %}
+                    {% else %}
+                      <div>No evidence extracted.</div>
+                    {% endif %}
+                  </div>
+                </details>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if result.shortlist and result.shortlist|length > 0 %}
+        <div style="margin-top:16px;">
+          <h2>Shortlist (Top {{ result.shortlist|length }})</h2>
+          <div class="smallnote">These candidates will be used by the chatbot and interview question generator.</div>
+
+          {% for s in result.shortlist %}
+            <div class="card" style="margin-top:10px;">
+              <b>{{ s.candidate_id }}</b> — {{ s.filename }}<br>
+              <span class="smallnote">
+                Final: {{ '%.4f'|format(s.final_score|default(0)) }},
+                Similarity: {{ '%.4f'|format(s.similarity|default(0)) }},
+                Skill score: {{ '%.4f'|format(s.skill_score|default(0)) }}
+              </span>
+              <div style="margin-top:8px;">
+                <b>Matched:</b>
+                {% if s.matched_skills and s.matched_skills|length > 0 %}
+                  {% for k in s.matched_skills %}
+                    <span class="tag">{{ k }}</span>
+                  {% endfor %}
+                {% else %}
+                  <span class="bad">None</span>
+                {% endif %}
+              </div>
+              <div style="margin-top:6px;">
+                <b>Missing:</b>
+                {% if s.missing_skills and s.missing_skills|length > 0 %}
+                  {% for k in s.missing_skills[:10] %}
+                    <span class="tag miss">{{ k }}</span>
+                  {% endfor %}
+                {% else %}
+                  <span class="good">None</span>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if result.graph %}
+        <h2 style="margin-top:18px;">Candidate Similarity Graph (Task 3-C)</h2>
+        <div><b>Threshold:</b> {{ '%.3f'|format(result.graph.threshold|default(0)) }}</div>
+        <div><b>Outliers:</b> {{ result.graph.outliers }}</div>
+        <div><b>Duplicates:</b> {{ result.graph.duplicates }}</div>
+
+        <div style="margin-top:10px;">
+          <img style="max-width:100%; border:1px solid #ddd; border-radius:12px;"
+               src="{{ url_for('static', filename=result.graph.graph_image) }}" alt="Candidate Graph">
+        </div>
+
+        <h3 style="margin-top:14px;">Graph Mining Metrics (Task 3-C)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Candidate</th>
+              <th>PageRank</th>
+              <th>Degree Centrality</th>
+              <th>Betweenness Centrality</th>
+              <th>Closeness Centrality</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in result.graph.metrics %}
+              <tr>
+                <td><b>{{ m.candidate_id }}</b></td>
+                <td>{{ '%.4f'|format(m.pagerank|default(0)) }}</td>
+                <td>{{ '%.4f'|format(m.degree_centrality|default(0)) }}</td>
+                <td>{{ '%.4f'|format(m.betweenness_centrality|default(0)) }}</td>
+                <td>{{ '%.4f'|format(m.closeness_centrality|default(0)) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+      {% if result.interview_questions %}
+        <h2 style="margin-top:18px;">Interview Question Generator (Task 3-D)</h2>
+        <p class="smallnote">
+          Questions are generated for shortlisted candidates only and each question is linked to supporting CV evidence.
+        </p>
+
+        <!-- App.py returns: interview_questions = { "C1": [ {"q": "...", "e": "(C1, 2, "quote")"} ... ], ... } -->
+        {% for cid, qs in result.interview_questions.items() %}
+          <div class="card">
+            <h3 style="margin:0 0 8px 0;">{{ cid }}</h3>
+            {% for item in qs %}
+              <div style="margin-top:8px;">
+                <b>Question:</b> {{ item.q }}<br>
+                <span class="smallnote"><b>Evidence:</b> {{ item.e }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <h2 style="margin-top:18px;">Evidence-Based Chatbot (Task 3-D)</h2>
+      <p class="smallnote">
+        Chat activates only after analysis and shortlisting. It retrieves evidence chunks first, then answers using evidence only.
+      </p>
+
+      <form method="post" action="/chat">
+        <input type="hidden" name="run_id" value="{{ result.run_id }}">
+        <input type="text" name="query" required
+               placeholder="e.g., Does any candidate have experience with Spark and Databricks?"
+               style="width:70%; padding:10px;">
+        <button type="submit" style="padding:10px 14px; border-radius:10px;">Ask Chatbot</button>
+      </form>
+
+      {% if result.chat_answer %}
+        <div class="card" style="margin-top:12px;">
+          <div><b>Chat Question:</b> {{ result.chat_query }}</div>
+          <div style="margin-top:8px;"><b>Chat Answer:</b> {{ result.chat_answer }}</div>
+          {% if result.chat_note %}
+            <div style="margin-top:8px; color:#a16207;"><b>{{ result.chat_note }}</b></div>
+          {% endif %}
+        </div>
+
+        {% if result.chat_evidence_preview and result.chat_evidence_preview|length > 0 %}
+          <div class="card">
+            <b>Retrieved Evidence Preview (top):</b>
+            <pre>
+{% for line in result.chat_evidence_preview -%}
+{{ line }}
+{% endfor -%}
+            </pre>
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+</body>
+</html>
