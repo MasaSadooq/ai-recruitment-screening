@@ -1,0 +1,11 @@
+flask
+werkzeug
+numpy
+pandas
+scikit-learn
+joblib
+PyPDF2
+matplotlib
+networkx
+sentence-transformers
+google-genai
